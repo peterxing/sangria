@@ -25,6 +25,24 @@ from .models import (
 logger = logging.getLogger("sangria_sdk")
 
 
+def _payment_response_header(result: dict[str, Any]) -> str:
+    payload: dict[str, Any] = {
+        "success": bool(result.get("success", False)),
+        "transaction": result.get("transaction") or "",
+        "network": result.get("network"),
+        "payer": result.get("payer"),
+    }
+    if not payload["success"]:
+        payload["errorReason"] = (
+            result.get("error_reason")
+            or result.get("reason")
+            or result.get("error_message")
+            or result.get("message")
+            or "payment_failed"
+        )
+    return base64.b64encode(json.dumps(payload).encode()).decode()
+
+
 def validate_fixed_price_options(options: FixedPriceOptions) -> None:
     """Raise ValueError if options are invalid. Called at adapter construction."""
     if (
@@ -138,16 +156,10 @@ class SangriaMerchantClient:
                     "error": result.get("error_message", "Payment failed"),
                     "error_reason": result.get("error_reason"),
                 },
+                headers={"PAYMENT-RESPONSE": _payment_response_header(result)},
             )
 
-        payment_response = base64.b64encode(
-            json.dumps({
-                "success": True,
-                "transaction": result.get("transaction"),
-                "network": result.get("network"),
-                "payer": result.get("payer"),
-            }).encode()
-        ).decode()
+        payment_response = _payment_response_header(result)
 
         return PaymentProceeded(
             paid=True,

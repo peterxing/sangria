@@ -6,7 +6,7 @@ import type {
 import fp from "fastify-plugin";
 import type { SangriaRequestData, SangriaTransaction, FixedPriceOptions, UptoPriceOptions, Settled, SettleFn } from "../types.js";
 import { toMicrounits } from "../types.js";
-import { Sangria, validateFixedPriceOptions, validateUptoPriceOptions, toBase64 } from "../core.js";
+import { Sangria, validateFixedPriceOptions, validateUptoPriceOptions, buildPaymentResponseHeader } from "../core.js";
 import { SangriaHandlerError } from "../errors.js";
 
 export interface SangriaPluginOptions {
@@ -109,6 +109,12 @@ export function uptoPrice(
       toMicrounits(options.maxPrice)
     );
     if (!verifyResult.valid) {
+      reply.header("PAYMENT-RESPONSE", buildPaymentResponseHeader({
+        success: false,
+        reason: verifyResult.reason,
+        message: verifyResult.message,
+        payer: verifyResult.payer,
+      }));
       return reply.status(402).send({
         error: verifyResult.message ?? "Payment verification failed",
         error_reason: verifyResult.reason,
@@ -137,20 +143,14 @@ export function uptoPrice(
     );
 
     if (!settleResult.success) {
+      reply.header("PAYMENT-RESPONSE", buildPaymentResponseHeader(settleResult));
       return reply.status(402).send({
         error: settleResult.error_message ?? "Payment settlement failed",
         error_reason: settleResult.error_reason,
       });
     }
 
-    const paymentResponse = toBase64(
-      JSON.stringify({
-        success: true,
-        transaction: settleResult.transaction,
-        network: settleResult.network,
-        payer: settleResult.payer,
-      })
-    );
+    const paymentResponse = buildPaymentResponseHeader(settleResult);
     reply.header("PAYMENT-RESPONSE", paymentResponse);
 
     request.sangria = {

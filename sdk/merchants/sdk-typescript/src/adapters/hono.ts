@@ -2,7 +2,7 @@ import type { MiddlewareHandler } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { SangriaRequestData, SangriaTransaction, FixedPriceOptions, UptoPriceOptions, Settled, SettleFn } from "../types.js";
 import { toMicrounits } from "../types.js";
-import { Sangria, validateFixedPriceOptions, validateUptoPriceOptions, toBase64 } from "../core.js";
+import { Sangria, validateFixedPriceOptions, validateUptoPriceOptions, buildPaymentResponseHeader } from "../core.js";
 import { SangriaHandlerError } from "../errors.js";
 
 type SangriaEnv = {
@@ -102,6 +102,12 @@ export function uptoPrice(
       toMicrounits(options.maxPrice)
     );
     if (!verifyResult.valid) {
+      c.header("PAYMENT-RESPONSE", buildPaymentResponseHeader({
+        success: false,
+        reason: verifyResult.reason,
+        message: verifyResult.message,
+        payer: verifyResult.payer,
+      }));
       return c.json(
         {
           error: verifyResult.message ?? "Payment verification failed",
@@ -133,6 +139,7 @@ export function uptoPrice(
     );
 
     if (!settleResult.success) {
+      c.header("PAYMENT-RESPONSE", buildPaymentResponseHeader(settleResult));
       return c.json(
         {
           error: settleResult.error_message ?? "Payment settlement failed",
@@ -142,12 +149,7 @@ export function uptoPrice(
       );
     }
 
-    const paymentResponse = toBase64(JSON.stringify({
-      success: true,
-      transaction: settleResult.transaction,
-      network: settleResult.network,
-      payer: settleResult.payer,
-    }));
+    const paymentResponse = buildPaymentResponseHeader(settleResult);
     c.header("PAYMENT-RESPONSE", paymentResponse);
 
     c.set("sangria", {

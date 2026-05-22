@@ -1,6 +1,6 @@
 import type { SangriaRequestData, SangriaTransaction, FixedPriceOptions, UptoPriceOptions, Settled, SettleFn } from "../types.js";
 import { toMicrounits } from "../types.js";
-import { Sangria, validateFixedPriceOptions, validateUptoPriceOptions, toBase64 } from "../core.js";
+import { Sangria, validateFixedPriceOptions, validateUptoPriceOptions, buildPaymentResponseHeader } from "../core.js";
 import { SangriaHandlerError } from "../errors.js";
 
 /**
@@ -137,7 +137,18 @@ export function uptoPrice(
           error: verifyResult.message ?? "Payment verification failed",
           error_reason: verifyResult.reason,
         }),
-        { status: 402, headers: { "Content-Type": "application/json" } }
+        {
+          status: 402,
+          headers: {
+            "Content-Type": "application/json",
+            "PAYMENT-RESPONSE": buildPaymentResponseHeader({
+              success: false,
+              reason: verifyResult.reason,
+              message: verifyResult.message,
+              payer: verifyResult.payer,
+            }),
+          },
+        }
       );
     }
 
@@ -171,16 +182,17 @@ export function uptoPrice(
           error: settleResult.error_message ?? "Payment settlement failed",
           error_reason: settleResult.error_reason,
         }),
-        { status: 402, headers: { "Content-Type": "application/json" } }
+        {
+          status: 402,
+          headers: {
+            "Content-Type": "application/json",
+            "PAYMENT-RESPONSE": buildPaymentResponseHeader(settleResult),
+          },
+        }
       );
     }
 
-    const paymentResponse = toBase64(JSON.stringify({
-      success: true,
-      transaction: settleResult.transaction,
-      network: settleResult.network,
-      payer: settleResult.payer,
-    }));
+    const paymentResponse = buildPaymentResponseHeader(settleResult);
 
     request.sangria = {
       paid: true,

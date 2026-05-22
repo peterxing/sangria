@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import base64
 import inspect
-import json
 from collections.abc import Awaitable, Callable
 from functools import wraps
 from typing import Any
@@ -11,7 +9,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.responses import Response
 
-from ..client import SangriaMerchantClient, validate_fixed_price_options
+from ..client import SangriaMerchantClient, _payment_response_header, validate_fixed_price_options
 from ..errors import SangriaHandlerException
 from ..models import (
     FixedPriceOptions,
@@ -137,6 +135,14 @@ def require_upto_price(
                         "error": verify_result.message or "Payment verification failed",
                         "error_reason": verify_result.reason,
                     },
+                    headers={
+                        "PAYMENT-RESPONSE": _payment_response_header({
+                            "success": False,
+                            "reason": verify_result.reason,
+                            "message": verify_result.message,
+                            "payer": verify_result.payer,
+                        })
+                    },
                 )
 
             settle_fn, get_result = merchant_client.create_settle_fn(max_price)
@@ -168,16 +174,24 @@ def require_upto_price(
                         "error": settle_result.error_message or "Payment settlement failed",
                         "error_reason": settle_result.error_reason,
                     },
+                    headers={
+                        "PAYMENT-RESPONSE": _payment_response_header({
+                            "success": False,
+                            "transaction": settle_result.transaction,
+                            "network": settle_result.network,
+                            "payer": settle_result.payer,
+                            "error_reason": settle_result.error_reason,
+                            "error_message": settle_result.error_message,
+                        })
+                    },
                 )
 
-            payment_response_header = base64.b64encode(
-                json.dumps({
-                    "success": True,
-                    "transaction": settle_result.transaction,
-                    "network": settle_result.network,
-                    "payer": settle_result.payer,
-                }).encode()
-            ).decode()
+            payment_response_header = _payment_response_header({
+                "success": True,
+                "transaction": settle_result.transaction,
+                "network": settle_result.network,
+                "payer": settle_result.payer,
+            })
 
             request.state.sangria_payment = PaymentProceeded(
                 paid=True,

@@ -27,6 +27,33 @@ export function toBase64(str: string): string {
   return btoa(new TextEncoder().encode(str).reduce((s, b) => s + String.fromCharCode(b), ""));
 }
 
+type PaymentResponseHeaderInput = {
+  success: boolean;
+  transaction?: string;
+  network?: string;
+  payer?: string;
+  error_reason?: string;
+  error_message?: string;
+  reason?: string;
+  message?: string;
+};
+
+export function buildPaymentResponseHeader(result: PaymentResponseHeaderInput): string {
+  const payload: Record<string, unknown> = {
+    success: result.success,
+    transaction: result.transaction ?? "",
+    network: result.network,
+    payer: result.payer,
+  };
+
+  if (!result.success) {
+    payload.errorReason =
+      result.error_reason ?? result.reason ?? result.error_message ?? result.message ?? "payment_failed";
+  }
+
+  return toBase64(JSON.stringify(payload));
+}
+
 export function validateFixedPriceOptions(options: FixedPriceOptions): void {
   if (!Number.isFinite(options.price) || options.price <= 0) {
     throw new Error("Sangria: price must be a positive number (dollars)");
@@ -129,17 +156,11 @@ export class Sangria {
           error: result.error_message ?? "Payment failed",
           error_reason: result.error_reason,
         },
+        headers: { "PAYMENT-RESPONSE": buildPaymentResponseHeader(result) },
       };
     }
 
-    const paymentResponse = toBase64(
-      JSON.stringify({
-        success: true,
-        transaction: result.transaction,
-        network: result.network,
-        payer: result.payer,
-      })
-    );
+    const paymentResponse = buildPaymentResponseHeader(result);
 
     return {
       action: "proceed",
