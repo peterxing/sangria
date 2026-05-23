@@ -41,9 +41,9 @@ type PaymentResponseHeaderInput = {
 export function buildPaymentResponseHeader(result: PaymentResponseHeaderInput): string {
   const payload: Record<string, unknown> = {
     success: result.success,
-    transaction: result.transaction ?? "",
-    network: result.network,
-    payer: result.payer,
+    transaction: result.success ? result.transaction ?? "" : "",
+    network: result.network ?? "",
+    payer: result.payer ?? "",
   };
 
   if (!result.success) {

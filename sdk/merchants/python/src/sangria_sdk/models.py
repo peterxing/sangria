@@ -118,6 +118,7 @@ class UptoPriceOptions:
 class VerifyResult:
     """Result from /v1/verify-payment."""
     valid: bool
+    network: str | None = None
     payer: str | None = None
     reason: str | None = None
     message: str | None = None

@@ -145,6 +145,7 @@ export function uptoPrice(
               success: false,
               reason: verifyResult.reason,
               message: verifyResult.message,
+              network: verifyResult.network,
               payer: verifyResult.payer,
             }),
           },

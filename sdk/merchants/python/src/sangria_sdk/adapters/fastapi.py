@@ -140,6 +140,7 @@ def require_upto_price(
                             "success": False,
                             "reason": verify_result.reason,
                             "message": verify_result.message,
+                            "network": verify_result.network,
                             "payer": verify_result.payer,
                         })
                     },

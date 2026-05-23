@@ -26,13 +26,15 @@ logger = logging.getLogger("sangria_sdk")
 
 
 def _payment_response_header(result: dict[str, Any]) -> str:
+    success = bool(result.get("success", False))
     payload: dict[str, Any] = {
-        "success": bool(result.get("success", False)),
+        "success": success,
         "transaction": result.get("transaction") or "",
-        "network": result.get("network"),
-        "payer": result.get("payer"),
+        "network": result.get("network") or "",
+        "payer": result.get("payer") or "",
     }
-    if not payload["success"]:
+    if not success:
+        payload["transaction"] = ""
         payload["errorReason"] = (
             result.get("error_reason")
             or result.get("reason")
@@ -206,6 +208,7 @@ class SangriaMerchantClient:
         )
         return VerifyResult(
             valid=result.get("valid", False),
+            network=result.get("network"),
             payer=result.get("payer"),
             reason=result.get("reason"),
             message=result.get("message"),

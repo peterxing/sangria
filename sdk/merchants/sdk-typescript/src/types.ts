@@ -85,6 +85,7 @@ export type PaymentResult =
 /** Result from /v1/verify-payment */
 export interface VerifyResult {
   valid: boolean;
+  network?: string;
   payer?: string;
   reason?: string;
   message?: string;
